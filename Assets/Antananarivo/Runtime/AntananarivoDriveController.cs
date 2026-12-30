@@ -24,7 +24,10 @@ namespace Antananarivo
         };
         private readonly float[] previousLengths = new float[4];
         private readonly bool[] grounded = new bool[4];
+        private readonly bool[] offRoad = new bool[4];
         private ParticleSystem[] dust;
+        private ParticleSystem[] leaves;
+        private Material particleMaterial;
         private Rigidbody body;
         private EngineAudioSynth engine;
         private float throttleInput;
@@ -55,9 +58,16 @@ namespace Antananarivo
             originalTimeScale = Time.timeScale;
             originalFixedDeltaTime = Time.fixedDeltaTime;
             engine = gameObject.AddComponent<EngineAudioSynth>();
+            Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (particleShader == null) particleShader = Shader.Find("Particles/Standard Unlit");
+            if (particleShader != null) particleMaterial = new Material(particleShader) { name = "Wheel debris particles" };
             dust = new ParticleSystem[4];
+            leaves = new ParticleSystem[4];
             for (int i = 0; i < wheelPoints.Length; i++)
+            {
                 dust[i] = CreateDust(i);
+                leaves[i] = CreateLeaves(i);
+            }
         }
 
         private void Update()
@@ -111,10 +121,16 @@ namespace Antananarivo
                         if (!grounded[i] && engine != null)
                             engine.TriggerImpact(Mathf.Clamp01(compressionVelocity * 0.1f));
                     }
+                    string surfaceName = hit.collider.name;
+                    offRoad[i] = !surfaceName.EndsWith("road") && !surfaceName.EndsWith("avenue");
                     grounded[i] = true;
                     previousLengths[i] = length;
                 }
-                else grounded[i] = false;
+                else
+                {
+                    grounded[i] = false;
+                    offRoad[i] = false;
+                }
             }
             hasPhysicsTick = true;
 
@@ -152,6 +168,7 @@ namespace Antananarivo
             var main = particles.main;
             main.loop = true;
             main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 1.1f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 3f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.35f);
@@ -163,15 +180,46 @@ namespace Antananarivo
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 22f;
             shape.radius = 0.18f;
+            particleObject.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             var renderer = particles.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.sharedMaterial = particleMaterial;
+            particles.Play();
+            return particles;
+        }
+
+        private ParticleSystem CreateLeaves(int wheel)
+        {
+            GameObject particleObject = new GameObject("Wheel leaves " + wheel);
+            particleObject.transform.SetParent(transform, false);
+            particleObject.transform.localPosition = wheelPoints[wheel];
+            particleObject.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            ParticleSystem particles = particleObject.AddComponent<ParticleSystem>();
+            var main = particles.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 2.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.12f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.23f, 0.34f, 0.11f, 0.95f), new Color(0.72f, 0.44f, 0.12f, 0.95f));
+            main.gravityModifier = 0.45f;
+            main.maxParticles = 80;
+            var emission = particles.emission;
+            emission.enabled = false;
+            var shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 35f;
+            shape.radius = 0.2f;
+            particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = particleMaterial;
             particles.Play();
             return particles;
         }
 
         private void UpdateDust()
         {
-            if (dust == null) return;
+            if (dust == null || leaves == null) return;
             for (int i = 0; i < dust.Length; i++)
             {
                 var emission = dust[i].emission;
@@ -179,6 +227,12 @@ namespace Antananarivo
                 emission.rateOverTime = active ? Mathf.Lerp(8f, 50f, Mathf.Max(throttle, brake, Mathf.Abs(steer))) : 0f;
                 if (active && Random.value < Time.deltaTime * 2f)
                     dust[i].Emit(1);
+
+                var leafEmission = leaves[i].emission;
+                bool kickLeaves = active && offRoad[i] && (throttle > 0.75f || brake > 0.8f || BumpShake > 0.35f);
+                leafEmission.rateOverTime = kickLeaves ? Mathf.Lerp(3f, 18f, Mathf.Max(throttle, brake, BumpShake)) : 0f;
+                if (kickLeaves && Random.value < Time.deltaTime * 1.5f)
+                    leaves[i].Emit(1);
             }
         }
 
@@ -210,6 +264,11 @@ namespace Antananarivo
             {
                 Time.timeScale = originalTimeScale;
                 Time.fixedDeltaTime = originalFixedDeltaTime;
+            }
+            if (particleMaterial != null)
+            {
+                if (Application.isPlaying) Destroy(particleMaterial);
+                else DestroyImmediate(particleMaterial);
             }
         }
     }

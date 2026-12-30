@@ -1,0 +1,105 @@
+# Procedural PBR-ish materials; TGA maps are generated alongside this file.
+
+newmtl Laterite
+Kd 0.3800 0.2500 0.1500
+Ka 0.0950 0.0625 0.0375
+Ks 0.1200 0.1200 0.1200
+Ns 30.7
+d 1.000
+Pm 0.020
+Pr 0.880
+map_Kd textures/Laterite_Albedo.tga
+map_Bump -bm 0.35 textures/Laterite_Normal.tga
+
+newmtl Asphalt
+Kd 0.1050 0.1200 0.1200
+Ka 0.0262 0.0300 0.0300
+Ks 0.0600 0.0600 0.0600
+Ns 15.4
+d 1.000
+Pm 0.020
+Pr 0.940
+map_Kd textures/Asphalt_Albedo.tga
+map_Bump -bm 0.35 textures/Asphalt_Normal.tga
+
+newmtl Water
+Kd 0.2200 0.3400 0.3700
+Ka 0.0550 0.0850 0.0925
+Ks 0.9200 0.9200 0.9200
+Ns 235.5
+d 0.880
+Pm 0.780
+Pr 0.080
+map_Kd textures/Water_Albedo.tga
+
+newmtl Basalt
+Kd 0.2300 0.2200 0.2000
+Ka 0.0575 0.0550 0.0500
+Ks 0.1500 0.1500 0.1500
+Ns 38.4
+d 1.000
+Pm 0.040
+Pr 0.850
+map_Kd textures/Basalt_Albedo.tga
+map_Bump -bm 0.35 textures/Basalt_Normal.tga
+
+newmtl Bark
+Kd 0.2200 0.1200 0.0650
+Ka 0.0550 0.0300 0.0163
+Ks 0.1200 0.1200 0.1200
+Ns 30.7
+d 1.000
+Pm 0.000
+Pr 0.880
+map_Kd textures/Bark_Albedo.tga
+map_Bump -bm 0.35 textures/Bark_Normal.tga
+
+newmtl Leaves
+Kd 0.1200 0.2500 0.1050
+Ka 0.0300 0.0625 0.0262
+Ks 0.1800 0.1800 0.1800
+Ns 46.1
+d 1.000
+Pm 0.000
+Pr 0.820
+map_Kd textures/Leaves_Albedo.tga
+
+newmtl OchrePlaster
+Kd 0.6700 0.3900 0.2100
+Ka 0.1675 0.0975 0.0525
+Ks 0.1000 0.1000 0.1000
+Ns 25.6
+d 1.000
+Pm 0.000
+Pr 0.900
+map_Kd textures/OchrePlaster_Albedo.tga
+
+newmtl Limewash
+Kd 0.7200 0.6400 0.4800
+Ka 0.1800 0.1600 0.1200
+Ks 0.1000 0.1000 0.1000
+Ns 25.6
+d 1.000
+Pm 0.000
+Pr 0.900
+map_Kd textures/Limewash_Albedo.tga
+
+newmtl RedPlaster
+Kd 0.4800 0.2200 0.1600
+Ka 0.1200 0.0550 0.0400
+Ks 0.1000 0.1000 0.1000
+Ns 25.6
+d 1.000
+Pm 0.000
+Pr 0.900
+map_Kd textures/RedPlaster_Albedo.tga
+
+newmtl Terracotta
+Kd 0.3300 0.1300 0.0750
+Ka 0.0825 0.0325 0.0187
+Ks 0.1600 0.1600 0.1600
+Ns 41.0
+d 1.000
+Pm 0.000
+Pr 0.840
+map_Kd textures/Terracotta_Albedo.tga

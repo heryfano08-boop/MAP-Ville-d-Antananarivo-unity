@@ -15,3 +15,5 @@
 *.svd
 *.pdb
 *.mdb
+__pycache__/
+*.py[cod]

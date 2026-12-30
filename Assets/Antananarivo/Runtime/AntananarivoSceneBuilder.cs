@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Antananarivo
 {
@@ -136,18 +137,31 @@ namespace Antananarivo
 
         private void CreateRoad(Material asphalt)
         {
+            CreateRoadAxis(asphalt, true, 0f, "Independence avenue");
+            CreateRoadAxis(asphalt, true, 220f, "Upper town road");
+            CreateRoadAxis(asphalt, true, -300f, "Anosy south road");
+            CreateRoadAxis(asphalt, false, -220f, "West district road");
+            CreateRoadAxis(asphalt, false, 320f, "East district road");
+        }
+
+        private void CreateRoadAxis(Material asphalt, bool horizontal, float offset, string roadName)
+        {
             const int segments = 180;
             const float width = 12f;
             Vector3[] vertices = new Vector3[(segments + 1) * 2];
             Vector2[] uv = new Vector2[vertices.Length];
             int[] triangles = new int[segments * 6];
+            Vector3 tangent = horizontal ? Vector3.right : Vector3.forward;
+            Vector3 side = Vector3.Cross(tangent, Vector3.up);
             for (int i = 0; i <= segments; i++)
             {
-                float x = Mathf.Lerp(-worldSize * 0.5f, worldSize * 0.5f, i / (float)segments);
-                float z = 0.015f * Mathf.Sin(i * 0.33f) + 0.01f * Mathf.Sin(i * 0.08f);
-                float y = HeightAt(x, z) + 0.18f;
-                vertices[i * 2] = new Vector3(x, y, z - width * 0.5f);
-                vertices[i * 2 + 1] = new Vector3(x, y, z + width * 0.5f);
+                float along = Mathf.Lerp(-worldSize * 0.5f, worldSize * 0.5f, i / (float)segments);
+                Vector3 center = horizontal ? new Vector3(along, 0f, offset) : new Vector3(offset, 0f, along);
+                center.y = HeightAt(center.x, center.z) + 0.18f;
+                center.z += horizontal ? 0.015f * Mathf.Sin(i * 0.33f) : 0f;
+                center.x += horizontal ? 0f : 0.015f * Mathf.Sin(i * 0.33f);
+                vertices[i * 2] = center - side * (width * 0.5f);
+                vertices[i * 2 + 1] = center + side * (width * 0.5f);
                 uv[i * 2] = new Vector2(i * 0.7f, 0);
                 uv[i * 2 + 1] = new Vector2(i * 0.7f, 1);
                 if (i == segments) continue;
@@ -161,12 +175,12 @@ namespace Antananarivo
                 triangles[q + 5] = v + 2;
             }
 
-            Mesh mesh = new Mesh { name = "Winding city road" };
+            Mesh mesh = new Mesh { name = roadName };
             mesh.vertices = vertices;
             mesh.uv = uv;
             mesh.triangles = triangles;
             mesh.RecalculateNormals();
-            GameObject road = new GameObject("Asphalt road", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+            GameObject road = new GameObject(roadName, typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
             road.transform.SetParent(generated, false);
             road.GetComponent<MeshFilter>().sharedMesh = mesh;
             road.GetComponent<MeshRenderer>().sharedMaterial = asphalt;
@@ -200,8 +214,7 @@ namespace Antananarivo
             {
                 float x = Random.Range(-worldSize * 0.45f, worldSize * 0.45f);
                 float z = Random.Range(-worldSize * 0.43f, worldSize * 0.43f);
-                if (Mathf.Abs(z) < 14f || (x > 55f && x < 165f && z < -90f && z > -220f))
-                    z += z < 0 ? -34f : 34f;
+                if (IsRoadCorridor(x, z, 14f) || IsLakeArea(x, z)) continue;
                 float y = HeightAt(x, z);
                 float w = Random.Range(7f, 17f);
                 float d = Random.Range(7f, 15f);
@@ -231,7 +244,7 @@ namespace Antananarivo
             {
                 float x = Random.Range(-worldSize * 0.46f, worldSize * 0.46f);
                 float z = Random.Range(-worldSize * 0.46f, worldSize * 0.46f);
-                if (Mathf.Abs(z) < 9f || (x > 50f && x < 170f && z < -95f && z > -215f)) continue;
+                if (IsRoadCorridor(x, z, 9f) || IsLakeArea(x, z)) continue;
                 float y = HeightAt(x, z);
                 float height = Random.Range(5f, 11f);
                 CreateContactShadow("Tree base occlusion", x, y + 0.025f, z, height * 0.11f, height * 0.11f, contactShadow);
@@ -258,7 +271,7 @@ namespace Antananarivo
             {
                 float x = Random.Range(-worldSize * 0.48f, worldSize * 0.48f);
                 float z = Random.Range(-worldSize * 0.48f, worldSize * 0.48f);
-                if (Mathf.Abs(z) < 20f || (x > -65f && x < 285f && z > -265f && z < -35f)) continue;
+                if (IsRoadCorridor(x, z, 20f) || IsLakeArea(x, z)) continue;
                 float size = Random.Range(0.7f, 3.2f);
                 GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 rock.name = "Weathered laterite rock";
@@ -320,11 +333,22 @@ namespace Antananarivo
             probe.boxProjection = true;
         }
 
+        private static bool IsRoadCorridor(float x, float z, float margin)
+        {
+            return Mathf.Abs(z) < margin || Mathf.Abs(z - 220f) < margin || Mathf.Abs(z + 300f) < margin ||
+                   Mathf.Abs(x + 220f) < margin || Mathf.Abs(x - 320f) < margin;
+        }
+
+        private static bool IsLakeArea(float x, float z)
+        {
+            return x > -65f && x < 285f && z > -265f && z < -35f;
+        }
+
         private Transform CreateVehicle(Material contactShadow)
         {
             GameObject car = new GameObject("Antananarivo rally car", typeof(Rigidbody), typeof(BoxCollider), typeof(AntananarivoDriveController));
             car.transform.SetParent(generated, false);
-            car.transform.position = new Vector3(0f, HeightAt(0f, -3f) + 1.2f, -3f);
+            car.transform.position = new Vector3(0f, HeightAt(0f, -3f) + 0.5f, -3f);
             car.transform.rotation = Quaternion.identity;
             Rigidbody body = car.GetComponent<Rigidbody>();
             body.mass = 1250f;
@@ -357,6 +381,34 @@ namespace Antananarivo
                 bumper.GetComponent<Collider>().enabled = false;
             }
 
+            Material headlightGlass = MakeMaterial("Headlight glass", new Color(1f, 0.72f, 0.42f), 0.05f, 0.9f);
+            if (headlightGlass.HasProperty("_EmissionColor"))
+            {
+                headlightGlass.SetColor("_EmissionColor", new Color(1f, 0.55f, 0.2f) * 2f);
+                headlightGlass.EnableKeyword("_EMISSION");
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                GameObject lamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                lamp.name = "Headlight lens";
+                lamp.transform.SetParent(car.transform, false);
+                lamp.transform.localPosition = new Vector3(side * 0.58f, 0.52f, 2.02f);
+                lamp.transform.localScale = new Vector3(0.28f, 0.16f, 0.06f);
+                lamp.GetComponent<Renderer>().sharedMaterial = headlightGlass;
+                lamp.GetComponent<Collider>().enabled = false;
+
+                GameObject lightObject = new GameObject("Headlight beam");
+                lightObject.transform.SetParent(car.transform, false);
+                lightObject.transform.localPosition = new Vector3(side * 0.58f, 0.45f, 2.04f);
+                Light headlight = lightObject.AddComponent<Light>();
+                headlight.type = LightType.Spot;
+                headlight.color = new Color(1f, 0.78f, 0.54f);
+                headlight.intensity = 5f;
+                headlight.range = 42f;
+                headlight.spotAngle = 36f;
+                headlight.shadows = LightShadows.None;
+            }
+
             Material tire = MakeMaterial("Matte rubber", new Color(0.045f, 0.045f, 0.045f), 0f, 0.08f);
             for (int side = -1; side <= 1; side += 2)
             for (int axle = -1; axle <= 1; axle += 2)
@@ -377,7 +429,10 @@ namespace Antananarivo
             rig.transform.SetParent(generated, false);
             rig.target = car.transform;
             rig.controller = car.GetComponent<AntananarivoDriveController>();
-            rig.GetComponent<Camera>().farClipPlane = 1100f;
+            Camera mainCamera = rig.GetComponent<Camera>();
+            mainCamera.farClipPlane = 1100f;
+            UniversalAdditionalCameraData cameraData = rig.gameObject.AddComponent<UniversalAdditionalCameraData>();
+            cameraData.renderPostProcessing = true;
             if (Camera.main != null && Camera.main != rig.GetComponent<Camera>())
                 Camera.main.enabled = false;
             return car.transform;
@@ -559,11 +614,12 @@ namespace Antananarivo
             GameObject cameraObject = new GameObject("Planar reflection camera");
             cameraObject.hideFlags = HideFlags.HideAndDontSave;
             reflectionCamera = cameraObject.AddComponent<Camera>();
+            cameraObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
             reflectionCamera.enabled = false;
             reflectionCamera.targetTexture = reflectionTexture;
             reflectionCamera.cullingMask &= ~(1 << gameObject.layer);
-            Camera.onPreCull += OnCameraPreCull;
-            Camera.onPostRender += OnCameraPostRender;
+            RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+            RenderPipelineManager.endCameraRendering += OnEndCameraRendering;
         }
 
         private void LateUpdate()
@@ -595,7 +651,7 @@ namespace Antananarivo
             reflectionCamera.enabled = true;
         }
 
-        private void OnCameraPreCull(Camera camera)
+        private void OnBeginCameraRendering(ScriptableRenderContext _, Camera camera)
         {
             if (camera == reflectionCamera)
             {
@@ -604,7 +660,7 @@ namespace Antananarivo
             }
         }
 
-        private void OnCameraPostRender(Camera camera)
+        private void OnEndCameraRendering(ScriptableRenderContext _, Camera camera)
         {
             if (camera == reflectionCamera)
                 GL.invertCulling = previousInvertCulling;
@@ -612,8 +668,8 @@ namespace Antananarivo
 
         private void OnDestroy()
         {
-            Camera.onPreCull -= OnCameraPreCull;
-            Camera.onPostRender -= OnCameraPostRender;
+            RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
+            RenderPipelineManager.endCameraRendering -= OnEndCameraRendering;
             if (reflectionCamera != null) Destroy(reflectionCamera.gameObject);
             if (reflectionTexture != null)
             {
