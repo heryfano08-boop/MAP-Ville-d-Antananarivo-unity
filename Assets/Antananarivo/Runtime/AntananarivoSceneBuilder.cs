@@ -21,6 +21,7 @@ namespace Antananarivo
         [Range(30, 240)] public int treeCount = 145;
 
         private Transform generated;
+        private Cubemap generatedSunsetHdri;
         private readonly List<Vector3> occlusionVertices = new List<Vector3>();
         private readonly List<Vector2> occlusionUvs = new List<Vector2>();
         private readonly List<int> occlusionTriangles = new List<int>();
@@ -298,16 +299,6 @@ namespace Antananarivo
             QualitySettings.shadowDistance = 180f;
             QualitySettings.shadowCascades = 4;
 
-            if (sunsetHdri != null)
-            {
-                Material sky = new Material(Shader.Find("Skybox/Cubemap"));
-                sky.SetTexture("_Tex", sunsetHdri);
-                sky.SetFloat("_Exposure", 1f);
-                RenderSettings.skybox = sky;
-                RenderSettings.ambientMode = AmbientMode.Skybox;
-                DynamicGI.UpdateEnvironment();
-            }
-
             GameObject sunObject = new GameObject("Low golden-hour sun", typeof(Light));
             sunObject.transform.SetParent(generated, false);
             sunObject.transform.rotation = Quaternion.Euler(12f, -32f, 0f);
@@ -318,6 +309,78 @@ namespace Antananarivo
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
             RenderSettings.sun = sun;
+
+            Cubemap skyCubemap = sunsetHdri;
+            if (skyCubemap == null)
+            {
+                if (generatedSunsetHdri == null)
+                    generatedSunsetHdri = CreateSunsetCubemap(sunObject.transform);
+                skyCubemap = generatedSunsetHdri;
+            }
+            Material sky = new Material(Shader.Find("Skybox/Cubemap")) { name = "Antananarivo golden-hour sky" };
+            sky.SetTexture("_Tex", skyCubemap);
+            sky.SetFloat("_Exposure", 1f);
+            RenderSettings.skybox = sky;
+            RenderSettings.ambientMode = AmbientMode.Skybox;
+            DynamicGI.UpdateEnvironment();
+        }
+
+        private static Cubemap CreateSunsetCubemap(Transform sunTransform)
+        {
+            const int size = 128;
+            TextureFormat format = SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf)
+                ? TextureFormat.RGBAHalf
+                : TextureFormat.RGBA32;
+            Cubemap cubemap = new Cubemap(size, format, true)
+            {
+                name = "Procedural Antananarivo sunset HDRI",
+                hideFlags = HideFlags.DontSave
+            };
+            Vector3 sunDirection = -sunTransform.forward;
+            CubemapFace[] faces =
+            {
+                CubemapFace.PositiveX, CubemapFace.NegativeX, CubemapFace.PositiveY,
+                CubemapFace.NegativeY, CubemapFace.PositiveZ, CubemapFace.NegativeZ
+            };
+            Color[] pixels = new Color[size * size];
+            for (int faceIndex = 0; faceIndex < faces.Length; faceIndex++)
+            {
+                CubemapFace face = faces[faceIndex];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = 2f * x / (size - 1f) - 1f;
+                    float v = 2f * y / (size - 1f) - 1f;
+                    Vector3 direction = CubeDirection(face, u, v).normalized;
+                    float horizon = Mathf.SmoothStep(-0.2f, 0.6f, direction.y);
+                    Color color = Color.Lerp(new Color(0.82f, 0.34f, 0.18f), new Color(0.11f, 0.20f, 0.40f), horizon);
+                    float cloud = Mathf.PerlinNoise((direction.x + direction.y * 0.3f) * 3.2f + 8f,
+                        (direction.z - direction.y * 0.2f) * 3.2f + 17f);
+                    float cloudBand = Mathf.SmoothStep(0.66f, 0.84f, cloud) * (1f - horizon) * 0.18f;
+                    color = Color.Lerp(color, new Color(0.92f, 0.47f, 0.28f), cloudBand);
+
+                    float sunDot = Mathf.Max(0f, Vector3.Dot(direction, sunDirection));
+                    color += new Color(1f, 0.46f, 0.18f) * Mathf.Pow(sunDot, 12f) * 0.7f;
+                    color += new Color(1f, 0.76f, 0.46f) * Mathf.Pow(sunDot, 512f) * 2.2f;
+                    pixels[y * size + x] = color;
+                }
+                cubemap.SetPixels(pixels, face);
+            }
+            cubemap.Apply(true, false);
+            return cubemap;
+        }
+
+        private static Vector3 CubeDirection(CubemapFace face, float u, float v)
+        {
+            switch (face)
+            {
+                case CubemapFace.PositiveX: return new Vector3(1f, -v, -u);
+                case CubemapFace.NegativeX: return new Vector3(-1f, -v, u);
+                case CubemapFace.PositiveY: return new Vector3(u, 1f, v);
+                case CubemapFace.NegativeY: return new Vector3(u, -1f, -v);
+                case CubemapFace.PositiveZ: return new Vector3(u, -v, 1f);
+                default: return new Vector3(-u, -v, -1f);
+            }
         }
 
         private void CreateEnvironmentProbe()
@@ -585,6 +648,13 @@ namespace Antananarivo
                     hash = hash * 31 + value[i];
                 return hash & 0x7fffffff;
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (generatedSunsetHdri == null) return;
+            if (Application.isPlaying) Destroy(generatedSunsetHdri);
+            else DestroyImmediate(generatedSunsetHdri);
         }
     }
 
